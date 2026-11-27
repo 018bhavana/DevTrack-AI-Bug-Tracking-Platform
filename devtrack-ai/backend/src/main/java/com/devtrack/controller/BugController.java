@@ -1,0 +1,13 @@
+package com.devtrack.controller;
+import com.devtrack.model.*;import com.devtrack.repository.*;import com.devtrack.service.MlService;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;import java.util.*;
+@RestController @RequestMapping("/api/bugs")
+public class BugController {
+ private final BugRepository bugs;private final ProjectRepository projects;private final MlService ml;
+ public BugController(BugRepository b,ProjectRepository p,MlService m){bugs=b;projects=p;ml=m;}
+ @GetMapping public List<Bug> all(@RequestParam(required=false) Long projectId){return projectId==null?bugs.findAll():bugs.findByProjectId(projectId);}
+ @PostMapping public ResponseEntity<?> create(@RequestBody Map<String,Object> data){String title=Objects.toString(data.get("title"),"").trim(),desc=Objects.toString(data.get("description"),"").trim();if(title.isBlank()||desc.isBlank())return ResponseEntity.badRequest().body(Map.of("message","Title and description are required"));Bug b=new Bug();b.title=title;b.description=desc;b.severity=Objects.toString(data.getOrDefault("severity","MEDIUM"));b.status=Objects.toString(data.getOrDefault("status","OPEN"));b.reporter=Objects.toString(data.getOrDefault("reporter","Developer"));Object pid=data.get("projectId");if(pid!=null){Project p=projects.findById(Long.valueOf(pid.toString())).orElse(null);if(p==null)return ResponseEntity.badRequest().body(Map.of("message","Select a valid project"));b.project=p;}return ResponseEntity.ok(bugs.save(b));}
+ @PutMapping("/{id}") public ResponseEntity<?> update(@PathVariable Long id,@RequestBody Map<String,Object> d){return bugs.findById(id).map(b->{if(d.containsKey("title"))b.title=Objects.toString(d.get("title"));if(d.containsKey("description"))b.description=Objects.toString(d.get("description"));if(d.containsKey("severity"))b.severity=Objects.toString(d.get("severity"));if(d.containsKey("status"))b.status=Objects.toString(d.get("status"));if(d.containsKey("reporter"))b.reporter=Objects.toString(d.get("reporter"));return ResponseEntity.ok(bugs.save(b));}).orElse(ResponseEntity.notFound().build());}
+ @DeleteMapping("/{id}") public ResponseEntity<?> delete(@PathVariable Long id){if(!bugs.existsById(id))return ResponseEntity.notFound().build();bugs.deleteById(id);return ResponseEntity.noContent().build();}
+ @PostMapping("/predict") public Map<?,?> predict(@RequestBody Map<String,String>d){return ml.predict(d.getOrDefault("title",""),d.getOrDefault("description",""));}
+ @PostMapping("/duplicate-check") public Map<?,?> duplicate(@RequestBody Map<String,String>d){return ml.duplicate(d.getOrDefault("title",""),d.getOrDefault("description",""));}
+}

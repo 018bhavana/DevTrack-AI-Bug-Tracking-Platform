@@ -1,0 +1,29 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: devtrack
+    ports: ["3306:3306"]
+    volumes: ["mysql_data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  ml-service:
+    build: ./ml-service
+    ports: ["5001:5001"]
+  backend:
+    build: .
+    depends_on:
+      mysql: {condition: service_healthy}
+      ml-service: {condition: service_started}
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/devtrack?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: root
+      DB_PASSWORD: root
+      ML_URL: http://ml-service:5001
+    ports: ["8080:8080"]
+volumes:
+  mysql_data:
